@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Jumping Bretzel Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="wrap" id="app">
+    <canvas id="game"></canvas>
+    <div class="hud" aria-hidden="true">
+      <div class="topbar">
+        <div class="title chip">🥨 <span>Jumping <span style="color:var(--accent)">Bretzel</span> Runner</span></div>
+        <div class="badges">
+          <div class="chip score" id="score">Score : 0</div>
+          <div class="chip score" id="best">Meilleur : 0</div>
+          <button class="btn secondary" id="muteBtn" title="Activer/désactiver le son" aria-label="Muet">🔊 Son</button>
+        </div>
+      </div>
+      <div class="center-panel" id="menu">
+        <div class="card">
+          <h2>Bienvenue, Maître du 🥨 !</h2>
+          <p class="subtitle">Saute par-dessus les obstacles et survis le plus longtemps possible.</p>
+          <p class="small">Contrôles : <kbd>Espace</kbd> / <kbd>↑</kbd> / <kbd>Tape</kbd> pour sauter — <kbd>R</kbd> pour rejouer — <kbd>M</kbd> pour muet</p>
+          <p><button class="btn" id="startBtn">Jouer maintenant</button></p>
+        </div>
+      </div>
+      <div class="center-panel hidden" id="gameover">
+        <div class="card">
+          <h2>💥 Aïe ! Le bretzel s’est emmêlé…</h2>
+          <p class="subtitle" id="final">Score : 0</p>
+          <p><button class="btn alert" id="retryBtn">Réessayer</button></p>
+        </div>
+      </div>
+      <div class="bottombar">
+        <button class="btn" id="jumpBtn">Sauter</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js" defer></script>
+</body>
+</html>
