@@ -26,7 +26,7 @@
       overflow:hidden;
     }
     .wrap{position:relative; width:100%; height:100%;}
-    canvas{position:absolute; inset:0; width:100%; height:100%; display:block;}
+    canvas{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;}
 
     .hud{position:absolute; inset:0; pointer-events:none;}
     .topbar{
@@ -50,7 +50,7 @@
 
     .bottombar{position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:.6rem; padding: clamp(12px, 3vw, 24px) max(12px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-right));}
     .btn{
-      pointer-events:auto;
+      pointer-events:auto; touch-action:manipulation;
       appearance:none; border:none; cursor:pointer;
       background: linear-gradient(180deg, #fff6 0, #fff0 100%),
                   radial-gradient(60% 120% at 50% 0, #fff7 0, #fff0 60%),
@@ -245,21 +245,45 @@
       SFX.resume();
     }
 
-    // ----------- Input -----------
-    function jump(){
-      if (state !== 'playing') return;
+    // ----------- Jump : immédiat + maintien (0–2 s) -----------
+    let jumpHolding = false;
+    let jumpHoldTime = 0;
+    const MAX_HOLD_TIME = 2; // secondes
+    const PUSH_ACC = 2000;   // accélération ascendante pendant maintien (logique px/s^2)
+    const MAX_UP_SPEED = G.jumpV * 2.2; // plafond vitesse montante
+
+    function startJumpCharge(){
+      if (state !== 'playing') { if (state === 'menu') startGame(); }
       if (hero.onGround) {
-        hero.vy = -G.jumpV * DPR; hero.onGround = false; SFX.jump();
+        hero.vy = -G.jumpV * DPR * 0.85; // saut immédiat, légèrement réduit pour laisser de la marge
+        hero.onGround = false;
+        jumpHolding = true;
+        jumpHoldTime = 0;
+        SFX.jump();
       }
     }
+    function releaseJump(){ jumpHolding = false; }
 
+    // ----------- Input -----------
     window.addEventListener('keydown', (e)=>{
-      if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); if (state==='menu'){ startGame(); } jump(); }
+      if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); startJumpCharge(); }
       if (e.key === 'r' || e.key === 'R') { if (state!=='playing') startGame(); }
       if (e.key === 'm' || e.key === 'M') toggleMute();
     });
-    canvas.addEventListener('pointerdown', ()=>{ if (state==='menu'){ startGame(); } jump(); });
-    ui.jumpBtn.addEventListener('click', ()=>{ if (state==='menu'){ startGame(); } jump(); });
+    window.addEventListener('keyup', (e)=>{
+      if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); releaseJump(); }
+    });
+    // Pointer (desktop + mobile) — on capte aussi les relâchements hors canvas
+    canvas.addEventListener('pointerdown', startJumpCharge);
+    canvas.addEventListener('pointerup', releaseJump);
+    canvas.addEventListener('pointercancel', releaseJump);
+    ui.jumpBtn.addEventListener('pointerdown', startJumpCharge);
+    ui.jumpBtn.addEventListener('pointerup', releaseJump);
+    ui.jumpBtn.addEventListener('pointercancel', releaseJump);
+    window.addEventListener('pointerup', releaseJump, {passive:true});
+    window.addEventListener('pointercancel', releaseJump, {passive:true});
+    window.addEventListener('blur', releaseJump);
+    document.addEventListener('visibilitychange', ()=>{ if (document.hidden) releaseJump(); });
 
     function toggleMute(){
       const muted = SFX.toggle();
@@ -472,7 +496,21 @@
       if (state === 'playing'){
         time += dt; speed = Math.min(G.maxSpeed, G.baseSpeed + G.accel * time);
         // hero physics
-        hero.vy += G.gravity * DPR * dt; hero.y += hero.vy * dt;
+        hero.vy += G.gravity * DPR * dt;
+
+        // Poussée supplémentaire tant que l'appui est maintenu (0–2 s)
+        if (jumpHolding && jumpHoldTime < MAX_HOLD_TIME){
+          jumpHoldTime += dt;
+          const tNorm = Math.min(1, jumpHoldTime / MAX_HOLD_TIME);
+          const ease = 1 - tNorm * tNorm; // Ease-out : forte au début, diminue ensuite
+          hero.vy -= (PUSH_ACC * DPR) * ease * dt; // annule une partie de la gravité et ajoute une vraie poussée
+          // Limite de vitesse montante pour éviter les fusées
+          const cap = -MAX_UP_SPEED * DPR;
+          if (hero.vy < cap) hero.vy = cap;
+        }
+
+        hero.y += hero.vy * dt;
+
         const targetY = floorY - 120*DPR;
         if (hero.y >= targetY){ hero.y = targetY; hero.vy = 0; hero.onGround = true; }
 
@@ -513,6 +551,8 @@
       if (score > best) { best = score; localStorage.setItem('jbr_best', String(best)); ui.best.textContent = `Meilleur : ${best}`; SFX.celebrate(); }
       ui.final.textContent = `Score : ${score}`;
       ui.gameover.classList.remove('hidden');
+      // relâchement forcé au game over
+      releaseJump();
     }
 
     function heroX(){ return Math.round(W * hero.x); }
